@@ -52,13 +52,17 @@ class AnswerClient:
     def max_tokens(self) -> int:
         return self._max_tokens
 
-    def chat(self, prompt: str) -> tuple[str, int]:
-        """返回 ``(回答原文, 耗时毫秒)``；失败抛 :class:`AnswerError`。"""
+    def chat(self, prompt: str, temperature: float | None = None) -> tuple[str, int]:
+        """返回 ``(回答原文, 耗时毫秒)``；失败抛 :class:`AnswerError`。
+
+        ``temperature`` 仅用于自洽性采样（同一提示词多次采样后投票），
+        默认仍用实例配置，保证常规调用行为不变。
+        """
         started = time.perf_counter()
         try:
             response = self._client.chat.completions.create(
                 model=self.model_id,
-                temperature=self._temperature,
+                temperature=self._temperature if temperature is None else temperature,
                 max_tokens=self._max_tokens,
                 messages=[{"role": "user", "content": prompt}],
             )

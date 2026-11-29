@@ -85,7 +85,36 @@ def answer_one(*, run_id: str, question_id: str, question: str, question_type: s
     prompt_text = prompt.build_prompt(question, retrieval["context"])
 
     try:
-        raw, generation_ms = client.chat(prompt_text)
+        # 自洽性采样：同一提示词生成 k 次，按类别多数投票。
+        # 只在 KEO_SC_K>1 时启用，常规调用仍是一次生成，行为不变。
+        import os
+        from collections import Counter
+
+        sc_k = int(os.getenv("KEO_SC_K", "1"))
+        sc_temp = float(os.getenv("KEO_SC_TEMPERATURE", "0.7"))
+        samples: list[tuple[str, int]] = []
+        if sc_k > 1 and question_type == "case_judgment":
+            elapsed = 0
+            for _ in range(sc_k):
+                try:
+                    text, ms = client.chat(prompt_text, temperature=sc_temp)
+                except AnswerError:
+                    continue
+                samples.append((text, ms))
+                elapsed += ms
+            if not samples:
+                raise AnswerError("GENERATION_ERROR", "自洽性采样全部失败")
+            labels = [parse_category(text) for text, _ in samples]
+            known = [label for label in labels if label]
+            if known:
+                majority = Counter(known).most_common(1)[0][0]
+                chosen = next(text for text, label in zip((s[0] for s in samples), labels)
+                              if label == majority)
+                raw, generation_ms = chosen, elapsed
+            else:
+                raw, generation_ms = samples[0][0], elapsed
+        else:
+            raw, generation_ms = client.chat(prompt_text)
     except AnswerError as exc:
         return {
             "run_id": run_id,

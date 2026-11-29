@@ -135,7 +135,7 @@ def main() -> int:
     parser.add_argument("--metadata", type=Path, default=config.QUESTION_METADATA)
     parser.add_argument("--answers", type=Path, default=config.answers_path())
     parser.add_argument("--out", type=Path, default=config.RESULT_ROOT / "evaluations.jsonl")
-    parser.add_argument("--model", default="Qwen/Qwen2.5-32B-Instruct", help="评判模型")
+    parser.add_argument("--model", default=config.EVAL_MODEL_ID, help="评判模型")
     parser.add_argument("--limit", type=int, default=0, help="只评前 N 条回答（冒烟）")
     parser.add_argument("--workers", type=int, default=3, help="并发请求数")
     parser.add_argument("--resume", action="store_true", help="跳过已评过的记录")

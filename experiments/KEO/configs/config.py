@@ -133,6 +133,12 @@ ANSWER_MODEL_ID: str = (
 ANSWER_TEMPERATURE: float = 0.0
 ANSWER_MAX_TOKENS: int = int(os.getenv("KEO_ANSWER_MAX_TOKENS", "2048"))
 
+# ------------------------------------------------------------------ 评判模型
+# D 的评分与成对比较用。与回答模型分开配置，便于单独锁定，
+# 但默认跟随回答模型——否则换了回答模型却忘换评判模型，评分口径会静默失配。
+EVAL_MODEL_ID: str = os.getenv("KEO_EVAL_MODEL") or ANSWER_MODEL_ID
+EVAL_TEMPERATURE: float = 0.1
+
 # ------------------------------------------------------------------ API
 API_KEY: str | None = os.getenv("SILICONFLOW_API_KEY")
 BASE_URL: str = os.getenv("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1")

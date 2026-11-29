@@ -46,24 +46,19 @@ def main() -> int:
         return 1
 
     for label, subdir, collection, database in TARGETS:
-        path = os.path.join(TEST, subdir)
-        if not os.path.isdir(path):
-            print(f"{label}  尚未开始")
-            continue
-        try:
-            client = chromadb.PersistentClient(path=path)
-            done = client.get_or_create_collection(name=collection).count()
-        except Exception:
-            done = 0
+        # 进度取 Neo4j 的已同步标记；索引写入期间 Chroma 读不出来（HNSW 段加载失败）
         try:
             with driver.session(database=database) as session:
                 entities = session.run(
                     "MATCH (e:KEOEntity) RETURN count(e) AS c").single()["c"]
+                done = session.run(
+                    "MATCH (e:KEOEntity) WHERE e.synced_fingerprint IS NOT NULL "
+                    "RETURN count(e) AS c").single()["c"]
                 kb = session.run(
                     "MATCH (s:KEOKnowledgeBase) RETURN s.status AS st").single()
                 status = kb["st"] if kb else "missing"
         except Exception as exc:  # noqa: BLE001
-            entities, status = 0, f"查询失败 {str(exc)[:30]}"
+            entities, done, status = 0, 0, f"不可用 {str(exc)[:30]}"
         print(f"{label}  {bar(done, entities)}  {done:,}/{entities:,}  状态={status}")
 
     driver.close()

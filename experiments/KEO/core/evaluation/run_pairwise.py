@@ -73,7 +73,7 @@ def main() -> int:
     parser.add_argument("--questions", type=Path, default=config.D_QUESTION_DEMO)
     parser.add_argument("--answers", type=Path, default=config.answers_path())
     parser.add_argument("--out", type=Path, default=config.RESULT_ROOT / "pairwise_evaluations.jsonl")
-    parser.add_argument("--model", default="Qwen/Qwen2.5-32B-Instruct", help="评判模型")
+    parser.add_argument("--model", default=config.EVAL_MODEL_ID, help="评判模型")
     parser.add_argument("--limit", type=int, default=0, help="只跑前 N 道题的对比")
     parser.add_argument("--workers", type=int, default=3, help="并发请求数")
     parser.add_argument("--resume", action="store_true", help="跳过已成功对比的记录")
