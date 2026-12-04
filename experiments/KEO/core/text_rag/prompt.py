@@ -40,6 +40,33 @@ _STRICT_RULE = """
 以案情为准，不要因为参考资料而改变判断；此时证据说明写“无”。
 """
 
+# 完整分类标准：只在 KEO_PROMPT_VARIANT=std 时启用。
+# 内容取自《11类判别说明》：每类的本质 + 典型话术，全部是类别定义层面，
+# 不针对任何具体案例，也不对某几组易混类做特殊裁决。
+_STD_NOTES = {
+    "刷单返利类": "本质是以做任务、刷单、点赞返利为名，先小额返利取得信任，再要求大额垫付或充值后不再返还。"
+                  "典型话术：刷单返利、做任务赚佣金、先垫付后返款、连做三单才能提现。",
+    "冒充电商物流客服类": "本质是自称电商或物流客服，以订单异常、物流丢失、理赔退款、取消会员为由，"
+                          "索要验证码或要求转账。典型话术：快递丢了来理赔、订单异常要退款、误开会员需取消。",
+    "虚假网络投资理财类": "本质是以投资、炒股、基金、虚拟币等回报为诱饵，引导在平台充值后无法提现。"
+                          "典型话术：内部渠道、老师带单、稳赚不赔、充值满额可提现。",
+    "虚假贷款类": "本质是承诺放贷，在放款前以手续费、保证金、解冻费、刷流水等名义收费。"
+                  "典型话术：无抵押秒批、先交包装费、卡号填错要交解冻金。",
+    "虚假征信类": "本质是以征信或贷款记录有问题制造恐慌，诱导转账，或诱导在多个平台贷款后转出。"
+                  "典型话术：清除贷款不良数据、不注销会影响征信、京东白条要关闭、校园贷要注销。",
+    "虚假购物服务类": "本质是受害人作为买家购买商品或服务，付款后不发货、不提供服务，或被诱导私下交易。"
+                      "典型话术：低价代购、有内部货源、转私账更便宜、先付定金。",
+    "冒充公检法及政府机关类": "本质是自称公安、检察院、法院或政府部门，以涉嫌洗钱、通缉、案件调查施压。"
+                              "典型话术：你涉嫌一起洗钱案、这是通缉令、把钱转到安全账户。",
+    "冒充领导熟人类": "本质是冒充领导、同事、亲友，以急需用钱、帮忙转账、代付为由。"
+                      "典型话术：我是你领导先帮我转一笔、换号了加我新微信、帮朋友垫付。",
+    "网络游戏产品虚假交易类": "本质是围绕游戏账号、装备、点卡、代练的虚假交易。"
+                              "典型话术：低价出账号、代练先付、平台担保交易要交保证金。",
+    "网络婚恋、交友类": "本质是以婚恋交友建立情感关系后，诱导投资、借款或转账。"
+                        "典型话术：网恋后带我投资、见面要先买机票、家人住院需要钱。",
+    "其它类": "以上各类均不符合的诈骗，能归入具体类别的应归入具体类别。",
+}
+
 # 类别判别要点：只在 KEO_PROMPT_VARIANT=defs 时替换掉纯类名清单。
 # 依据是 1000 题实测的混淆方向（虚假购物/投资理财/电商客服三者互混、虚假征信与贷款互混）。
 _CLASS_NOTES = {
@@ -76,20 +103,31 @@ CITE_ID = re.compile(r"E\d{3,}")
 def build_prompt(question: str, context: str) -> str:
     """拼装提示词；context 为空时给出明确的「无资料」说明。
 
-    设置环境变量 ``KEO_PROMPT_VARIANT=strict`` 时追加冲突处理规则，
-    默认不加，保证既有结果可复现。
+    默认使用 11 类标准（每类给出本质 + 典型话术）。需要复现早期结果时：
+      ``KEO_PROMPT_VARIANT=plain``  只列类名（425 字）
+      ``KEO_PROMPT_VARIANT=defs``   类名 + 一句判别要点 + 易混裁决
+      ``KEO_PROMPT_VARIANT=strict`` 只列类名 + 参考资料的冲突处理规则
     """
     import os
 
-    variant = os.getenv("KEO_PROMPT_VARIANT", "").strip().lower()
-    if variant == "defs":
+    variant = os.getenv("KEO_PROMPT_VARIANT", "std").strip().lower()
+    if variant == "plain":
+        categories = "\n".join(
+            f"{index}. {name}" for index, name in enumerate(config.CATEGORIES, start=1)
+        )
+    elif variant == "defs":
         categories = "\n".join(
             f"{index}. {name}：{_CLASS_NOTES.get(name, '')}"
             for index, name in enumerate(config.CATEGORIES, start=1)
         )
-    else:
+    elif variant == "strict":
         categories = "\n".join(
             f"{index}. {name}" for index, name in enumerate(config.CATEGORIES, start=1)
+        )
+    else:  # std（默认）
+        categories = "\n".join(
+            f"{index}. {name}：{_STD_NOTES.get(name, '')}"
+            for index, name in enumerate(config.CATEGORIES, start=1)
         )
     rendered = _TEMPLATE.format(
         categories=categories,
